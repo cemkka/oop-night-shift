@@ -63,7 +63,6 @@ private:
 	void relocate(int id, int row, int column);
 	int rows_, columns_;
 	std::vector<std::vector<Cell>> cells_;
-	// Индекс робота остаётся его ID: элементы не удаляются и не переставляются.
 	std::vector<Robot> robots_;
 	std::vector<int> robotRows_, robotColumns_;
 	std::mt19937 generator_;
