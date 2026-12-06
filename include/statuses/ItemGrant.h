@@ -11,6 +11,7 @@ public:
 	bool expired() const override;
 	void onApply(Robot& robot) override;
 private:
+	friend class SaveSystem;
 	Inventory::Item item_;
 	bool consumed_ = false;
 };

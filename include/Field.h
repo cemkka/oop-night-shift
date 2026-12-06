@@ -7,6 +7,8 @@
 class Field {
 public:
 	static constexpr int NeighborDistance = 1;
+	static constexpr int MinSize = 8;
+	static constexpr int MaxSize = 30;
 
 	Field(int rows, int columns, bool populateStatuses = true);
 	Field(const Field&) = delete;
@@ -48,9 +50,10 @@ public:
 	void remember(int observer);
 	bool hasEnemies() const;
 private:
+	friend class SaveSystem;
+	friend class LevelBuilder;
+	friend class Lab3Tests;
 	enum class CellStatusKind { Slowing, Overload, Burning, Shield, ItemGrant, Count };
-	static constexpr int MinSize = 8;
-	static constexpr int MaxSize = 30;
 	static constexpr int EmptyStatusWeight = 70;
 	static constexpr int SingleStatusWeight = 25;
 	static constexpr int DoubleStatusWeight = 5;

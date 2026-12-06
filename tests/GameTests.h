@@ -1,10 +1,12 @@
 #pragma once
-#include "Game.h"
+#include "GameState.h"
+#include "ConsoleApplication.h"
 
 class TestSuite {
 public:
 	static void run();
 private:
+	static bool send(GameState& state, const std::string& line);
 	static void ownership();
 	static void playerAbilities();
 	static void commandsAndRewards();
@@ -22,5 +24,5 @@ private:
 	static void displayCommand();
 	static void slowingTurns();
 	static void burningExperience();
-	static std::string runGame(Game& game, const std::string& input);
+	static std::string runGame(GameState& game, const std::string& input);
 };

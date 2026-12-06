@@ -1,46 +1,56 @@
 #pragma once
-#include "ConsoleRenderer.h"
-#include "AbilityMenu.h"
-#include "InventoryMenu.h"
-#include <string>
+#include "FixedLevels.h"
+#include "RandomLevels.h"
+#include "SaveSystem.h"
+#include <limits>
 
+template<class LevelSource = FixedLevels>
 class Game {
 public:
-	explicit Game(bool populateStatuses = true);
-	void run();
-	bool command(const std::string& input);
-	bool won() const;
-	bool lost() const;
-	const Field& field() const;
-	const RobotFactory& factory() const;
-	int turn() const;
+	explicit Game(LevelSource source = LevelSource()) : source_(std::move(source)), state_(source_.create(level_)) {}
+	bool command(const Command& input) {
+		if (lost() || won()) { return false; }
+		advanceLevel();
+		bool running = state_->command(input);
+		if (running) { advanceLevel(); }
+		return running;
+	}
+	template<class Controller>
+	void run(Controller& controller) { while (controller.update(*this)) {} }
+	bool won() const { return state_->won() && !state_->menu_.rewardsPending() && source_.count() != 0 && level_ == source_.count(); }
+	bool lost() const { return state_->lost(); }
+	int level() const { return level_; }
+	const GameState& state() const { return *state_; }
+	void save(const std::string& path) const { SaveSystem::write(path, LevelSource::Mode, source_.count(), level_, source_.data(), *state_); }
+	static Game restore(SaveSystem archive) {
+		if (archive.mode != LevelSource::Mode || !archive.state) { throw std::runtime_error("Wrong save strategy"); }
+		auto source = LevelSource::restore(archive.strategy, archive.count);
+		return Game(std::move(source), std::move(archive.state), archive.level);
+	}
+	void load(const std::string& path) {
+		auto replacement = restore(SaveSystem::read(path));
+		using std::swap;
+		swap(source_, replacement.source_);
+		swap(state_, replacement.state_);
+		swap(level_, replacement.level_);
+	}
 private:
-	static constexpr int MapRows = 10;
-	static constexpr int MapColumns = 10;
-	static constexpr int FactoryPeriod = 5;
-	static constexpr int AllyHealth = 80;
-	static constexpr int AllyAttack = 15;
-	static constexpr int AllySpeed = 1;
-	static constexpr int AllyVision = 4;
-	static constexpr int EnemyHealth = 40;
-	static constexpr int EnemyAttack = 6;
-	static constexpr int EnemySpeed = 1;
-	static constexpr int EnemyVision = 12;
-	static constexpr int FirstTurn = 1;
-	static constexpr int ShutdownCost = 1;
-	static constexpr int CommandLength = 1;
-
-	friend class TestSuite;
-	Field field_;
-	RobotFactory factory_;
-	ConsoleRenderer renderer_;
-	AbilityMenu menu_;
-	InventoryMenu inventoryMenu_;
-	ConsoleRenderer::Mode displayMode_ = ConsoleRenderer::Mode::Standard;
-	int turn_ = FirstTurn;
-	bool endTurnPending_ = false;
-	std::string message_ = "Отключите станок и обезвредьте все взбунтовавшиеся экспонаты.";
-	bool step(int id, int row, int column);
-	void computerTurn();
-	void finishTurn();
+	void advanceLevel() {
+		if (!state_->won() || state_->menu_.rewardsPending() || (source_.count() != 0 && level_ == source_.count())) { return; }
+		if (level_ == std::numeric_limits<int>::max()) { throw std::runtime_error("Level counter exhausted"); }
+		auto nextSource = source_;
+		auto next = nextSource.create(level_ + 1);
+		LevelBuilder::transfer(*state_, *next);
+		using std::swap;
+		swap(source_, nextSource);
+		state_ = std::move(next);
+		++level_;
+	}
+	Game(LevelSource source, std::unique_ptr<GameState> state, int level)
+		: source_(std::move(source)), level_(level), state_(std::move(state)) {}
+	friend class SaveSystem;
+	friend class Lab3Tests;
+	LevelSource source_;
+	int level_ = 1;
+	std::unique_ptr<GameState> state_;
 };

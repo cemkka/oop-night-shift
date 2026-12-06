@@ -23,6 +23,8 @@ public:
 	void beginTurn();
 	void finishTurn();
 private:
+	friend class SaveSystem;
+	friend class LevelBuilder;
 	std::array<int, ItemCount> counts_{};
 	int attackTurns_ = 0;
 	bool turnActive_ = true;

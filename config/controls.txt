@@ -1,0 +1,13 @@
+up w
+down s
+left a
+right d
+end_turn e
+shutdown f
+ability r
+inventory i
+display v
+menu q
+save k
+load l
+cancel c

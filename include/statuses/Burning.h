@@ -12,6 +12,7 @@ public:
 	bool expired() const override;
 	void finishTurn(Robot& robot, Field& field, int id) override;
 private:
+	friend class SaveSystem;
 	int turns_;
 	int sourceId_;
 };

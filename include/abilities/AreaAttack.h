@@ -10,6 +10,7 @@ public:
 	bool apply(Field& field, int robotId, int targetRow, int targetColumn) override;
 	void upgrade() override;
 private:
+	friend class SaveSystem;
 	static constexpr int EnergyCost = 4;
 	static constexpr int Damage = 15;
 	static constexpr int InitialRadius = 1;

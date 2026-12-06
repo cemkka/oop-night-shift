@@ -7,14 +7,14 @@
 #include <random>
 #include <utility>
 
-Robot::Robot(Side side, int health, int attack, int speed, int vision)
+Robot::Robot(Side side, int health, int attack, int speed, int vision, bool randomAbility)
 	: side_(side), health_(health), maxHealth_(health), attack_(attack),
 	speed_(speed), vision_(vision), remainingMovement_(speed) {
 	if (health <= 0 || attack <= 0 || speed <= 0 || vision <= 0
 		|| (side != Side::Friendly && side != Side::Enemy)) {
 		throw std::invalid_argument("Invalid robot characteristics");
 	}
-	if (side_ == Side::Enemy) {
+	if (side_ == Side::Enemy && randomAbility) {
 		static std::mt19937 generator(std::random_device{}());
 		if (std::uniform_int_distribution<int>(0, 1)(generator) == 0) {
 			addAbility(std::make_unique<Healing>());

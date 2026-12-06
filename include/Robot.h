@@ -16,7 +16,7 @@ public:
 
 	enum class Side { Friendly, Enemy };
 	Robot(Side side, int health = DefaultHealth, int attack = DefaultAttack,
-		int speed = DefaultSpeed, int vision = DefaultVision);
+		int speed = DefaultSpeed, int vision = DefaultVision, bool randomAbility = true);
 	Robot(const Robot&) = delete;
 	Robot& operator=(const Robot&) = delete;
 	Robot(Robot&&) noexcept = default;
@@ -61,6 +61,8 @@ public:
 	void endTurn();
 	bool turnActive() const;
 private:
+	friend class SaveSystem;
+	friend class LevelBuilder;
 	friend class Field;
 	void setPlayer(bool player);
 	static constexpr int InitialRank = 1;

@@ -11,6 +11,7 @@ public:
 	bool apply(Field& field, int robotId, int targetRow, int targetColumn) override;
 	void upgrade() override;
 private:
+	friend class SaveSystem;
 	static constexpr int InitialEnergyCost = 5;
 	static constexpr int EnergyCostDecrease = 1;
 	static constexpr int MinimumEnergyCost = 1;

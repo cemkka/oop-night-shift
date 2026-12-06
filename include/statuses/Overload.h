@@ -9,5 +9,6 @@ public:
 	bool expired() const override;
 	bool cancelsAbility() override;
 private:
+	friend class SaveSystem;
 	bool active_ = true;
 };

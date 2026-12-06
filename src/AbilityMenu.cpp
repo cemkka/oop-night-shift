@@ -1,7 +1,6 @@
 #include "AbilityMenu.h"
 #include "abilities/AbilityCatalog.h"
 #include "statuses/Overload.h"
-#include <sstream>
 
 AbilityMenu::AbilityMenu(Field& field) : field_(field) {}
 
@@ -19,12 +18,8 @@ bool AbilityMenu::offerRewards() {
 
 void AbilityMenu::startUse() { mode_ = Mode::Selection; }
 
-bool AbilityMenu::parseNumber(const std::string& input, int& number) {
-	std::istringstream stream(input);
-	return (stream >> number) && (stream >> std::ws).eof();
-}
-
-void AbilityMenu::handle(const std::string& input, std::string& message) {
+void AbilityMenu::handle(const Command& input, std::string& message) {
+	failed_ = false;
 	if (mode_ == Mode::Initial || mode_ == Mode::Reward) {
 		choose(input, message);
 	} else {
@@ -32,10 +27,11 @@ void AbilityMenu::handle(const std::string& input, std::string& message) {
 	}
 }
 
-void AbilityMenu::choose(const std::string& input, std::string& message) {
-	int choice = 0;
-	if (!parseNumber(input, choice) || choice < 1 || choice > AbilityCatalog::Count) {
-		message = "Введите номер от 1 до " + std::to_string(AbilityCatalog::Count) + "; Q — выход.";
+void AbilityMenu::choose(const Command& input, std::string& message) {
+	int choice = input.first;
+	if (input.kind != Command::Kind::Choice || choice < 1 || choice > AbilityCatalog::Count) {
+		failed_ = true;
+		message = "Введите номер от 1 до " + std::to_string(AbilityCatalog::Count) + "; возврат в главное меню — см. команды.";
 		return;
 	}
 	auto ability = AbilityCatalog::create(choice);
@@ -45,7 +41,8 @@ void AbilityMenu::choose(const std::string& input, std::string& message) {
 		message = "Способность получена.";
 	} else {
 		if (!field_.robot(Robot::PlayerId).ability(index).canUpgrade()) {
-			message = "Достигнут предел улучшения. Награда сохранена; выберите другую способность.";
+			failed_ = true;
+		message = "Достигнут предел улучшения. Награда сохранена; выберите другую способность.";
 			return;
 		}
 		field_.upgradeAbility(Robot::PlayerId, index);
@@ -67,6 +64,7 @@ void AbilityMenu::apply(int row, int column, std::string& message) {
 		overloaded = overloaded || dynamic_cast<const Overload*>(&player.status(index)) != nullptr;
 	}
 	bool success = field_.applyAbility(Robot::PlayerId, selected_, row, column);
+	failed_ = !success;
 	if (success) {
 		message = "Способность применена.";
 	} else if (overloaded) {
@@ -82,22 +80,21 @@ void AbilityMenu::apply(int row, int column, std::string& message) {
 	offerRewards();
 }
 
-void AbilityMenu::use(const std::string& input, std::string& message) {
+void AbilityMenu::use(const Command& input, std::string& message) {
 	if (mode_ == Mode::Target) {
-		int row = 0;
-		int column = 0;
-		std::istringstream stream(input);
-		if (!(stream >> row >> column) || !(stream >> std::ws).eof()) {
-			message = "Введите два целых числа: строку и столбец; Q — выход.";
+		if (input.kind != Command::Kind::Target) {
+			failed_ = true;
+		message = "Введите два целых числа: строку и столбец; возврат в главное меню — см. команды.";
 			return;
 		}
-		apply(row, column, message);
+		apply(input.first, input.second, message);
 		return;
 	}
-	int choice = 0;
+	int choice = input.first;
 	const Robot& player = field_.robot(Robot::PlayerId);
-	if (!parseNumber(input, choice) || choice < 1 || choice > player.abilityCount()) {
-		message = "Неверный номер способности; Q — выход.";
+	if (input.kind != Command::Kind::Choice || choice < 1 || choice > player.abilityCount()) {
+		failed_ = true;
+		message = "Неверный номер способности; возврат в главное меню — см. команды.";
 		return;
 	}
 	selected_ = choice - 1;
@@ -111,10 +108,10 @@ void AbilityMenu::use(const std::string& input, std::string& message) {
 
 std::string AbilityMenu::prompt() const {
 	if (mode_ == Mode::Selection) {
-		return "Введите номер способности из списка; Q — выход.";
+		return "Введите номер способности из списка; возврат в главное меню — см. команды.";
 	}
 	if (mode_ == Mode::Target) {
-		return "Введите строку и столбец через пробел. Нумерация с 0; Q — выход.";
+		return "Введите строку и столбец через пробел. Нумерация с 0; возврат в главное меню — см. команды.";
 	}
 	if (mode_ == Mode::Command) {
 		return "";
@@ -132,5 +129,9 @@ std::string AbilityMenu::prompt() const {
 		}
 		text += '\n';
 	}
-	return text + "Введите номер; Q — выход.";
+	return text + "Введите номер; возврат в главное меню — см. команды.";
 }
+
+void AbilityMenu::cancel() { if (mode_ == Mode::Selection || mode_ == Mode::Target) { mode_ = Mode::Command; } }
+
+bool AbilityMenu::failed() const { return failed_; }

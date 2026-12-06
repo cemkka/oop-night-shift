@@ -2,6 +2,9 @@
 #include <iostream>
 #include <iomanip>
 
+ConsoleRenderer::ConsoleRenderer(DisplayStyle style) : style_(std::move(style)) {}
+const std::string& ConsoleRenderer::notice() const { return style_.notice(); }
+
 std::string ConsoleRenderer::modeName(Mode mode) const {
 	switch (mode) {
 	case Mode::Standard: return "Стандартный";
@@ -62,11 +65,12 @@ std::string ConsoleRenderer::styledSymbol(const Field& field, const RobotFactory
 		}
 		break;
 	}
-	return color ? std::string(color) + value + ResetColor : std::string(1, value);
+	return style_.render(static_cast<int>(mode), value, field.visible(Robot::PlayerId, row, column) && field.cell(row, column).statusCount() > 0,
+		color ? std::string(color) + value + ResetColor : std::string(1, value));
 }
 
 void ConsoleRenderer::draw(const Field& field, const RobotFactory& factory, int turn, const std::string& text,
-	Mode mode) const {
+	Mode mode, const std::string& controls) const {
 	const Robot& player = field.robot(Robot::PlayerId);
 	std::cout << "\nНочная смена — ход " << turn << "\n";
 	std::cout << "Режим карты: " << modeName(mode) << '\n';
@@ -90,9 +94,16 @@ void ConsoleRenderer::draw(const Field& field, const RobotFactory& factory, int 
 		<< " (ходов: " << (player.hasInventory() ? player.inventory().attackTurns() : 0) << ')'
 		<< "\nПередвижение: " << player.remainingMovement() << '/' << player.speed()
 		<< "  Обзор: " << player.vision()
-		<< "\n@ смотритель, E враг, + гид, # стена, . пол, ~ завалы, ? неизвестно, F станок"
+		<< "\n" << style_.render(static_cast<int>(mode), '@', false, "@") << " смотритель, "
+		<< style_.render(static_cast<int>(mode), 'E', false, "E") << " враг, "
+		<< style_.render(static_cast<int>(mode), '+', false, "+") << " гид, "
+		<< style_.render(static_cast<int>(mode), '#', false, "#") << " стена, "
+		<< style_.render(static_cast<int>(mode), '.', false, ".") << " пол, "
+		<< style_.render(static_cast<int>(mode), '~', false, "~") << " завалы, "
+		<< style_.render(static_cast<int>(mode), '?', false, "?") << " неизвестно, "
+		<< style_.render(static_cast<int>(mode), 'F', false, "F") << " станок"
 		<< "\n" << text
-		<< "\nW/A/S/D + Enter: шаг или взаимодействие; E: конец хода; F: отключить станок; R: способность; I: инвентарь; V: режим карты; Q: выход\n";
+		<< "\n" << (controls.empty() ? "W/A/S/D + Enter: шаг или взаимодействие; E: конец хода; F: отключить станок; R: способность; I: инвентарь; V: режим карты; Q: меню" : controls) << "\n";
 	std::cout << "Способности:\n";
 	for (int index = 0; index < player.abilityCount(); ++index) {
 		const Ability& ability = player.ability(index);

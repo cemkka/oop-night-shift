@@ -16,6 +16,8 @@ public:
 	bool disable(int row, int column);
 	bool advance();
 private:
+	friend class SaveSystem;
+	friend class Lab3Tests;
 	static constexpr int EnemyHealth = 30;
 	static constexpr int EnemyAttack = 5;
 	static constexpr int EnemySpeed = 1;

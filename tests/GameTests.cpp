@@ -43,105 +43,105 @@ void TestSuite::ownership() {
 
 void TestSuite::playerAbilities() {
 	for (int choice = 1; choice <= AbilityCatalog::Count; ++choice) {
-		Game game(false);
-		assert(game.command("bad"));
-		assert(game.command("1 trailing"));
-		assert(game.command("5"));
+		GameState game(false);
+		assert(send(game, "bad"));
+		assert(send(game, "1 trailing"));
+		assert(send(game, "5"));
 		assert(game.field().robot(0).abilityCount() == 0);
-		assert(game.command(std::to_string(choice)));
+		assert(send(game, std::to_string(choice)));
 		assert(game.field().robot(0).ability(0).kind() == AbilityCatalog::create(choice)->kind());
 	}
-	Game healing(false);
-	assert(healing.command("1"));
+	GameState healing(false);
+	assert(send(healing, "1"));
 	healing.field_.takeDamage(0, 40);
 	healing.field_.spendMovement(0, 3);
-	assert(healing.command("r"));
-	assert(healing.command("0"));
-	assert(healing.command("1"));
+	assert(send(healing, "r"));
+	assert(send(healing, "0"));
+	assert(send(healing, "1"));
 	assert(healing.field().robot(0).health() == 80);
 	assert(healing.field().robot(0).energy() == 7);
 	assert(healing.field().robot(0).remainingMovement() == 0);
 	assert(healing.turn() == 1);
-	Game teleportation(false);
-	assert(teleportation.command("2"));
-	assert(teleportation.command("r"));
-	assert(teleportation.command("1"));
-	assert(teleportation.command("not coordinates"));
-	assert(teleportation.command("3 4"));
+	GameState teleportation(false);
+	assert(send(teleportation, "2"));
+	assert(send(teleportation, "r"));
+	assert(send(teleportation, "1"));
+	assert(send(teleportation, "not coordinates"));
+	assert(send(teleportation, "3 4"));
 	assert(teleportation.field().robot(0).energy() == 10);
 	for (const auto& target : {"1 6", "1 5", "1 4"}) {
-		assert(teleportation.command("r"));
-		assert(teleportation.command("1"));
-		assert(teleportation.command(target));
+		assert(send(teleportation, "r"));
+		assert(send(teleportation, "1"));
+		assert(send(teleportation, target));
 	}
 	assert(teleportation.field().column(0) == 5);
 	assert(teleportation.field().robot(0).energy() == 0);
 	assert(teleportation.field().robot(0).remainingMovement() == 3);
 	assert(teleportation.turn() == 1);
-	Game ranged(false);
-	assert(ranged.command("4"));
-	assert(ranged.command("r"));
-	assert(ranged.command("1"));
-	assert(ranged.command("2 1"));
+	GameState ranged(false);
+	assert(send(ranged, "4"));
+	assert(send(ranged, "r"));
+	assert(send(ranged, "1"));
+	assert(send(ranged, "2 1"));
 	assert(ranged.field().robot(1).health() == 60);
 	assert(ranged.field().robot(0).energy() == 7);
 	assert(ranged.turn() == 1);
 }
 
 void TestSuite::commandsAndRewards() {
-	Game game(false);
-	assert(game.command("1"));
-	assert(game.command("d"));
+	GameState game(false);
+	assert(send(game, "1"));
+	assert(send(game, "d"));
 	assert(game.field().column(0) == 2);
-	assert(game.command("w"));
+	assert(send(game, "w"));
 	assert(game.field().row(0) == 1);
-	assert(game.command("s"));
+	assert(send(game, "s"));
 	assert(game.field().row(0) == 2);
-	assert(game.command("a"));
+	assert(send(game, "a"));
 	assert(game.field().column(0) == 2);
-	assert(game.command("f"));
+	assert(send(game, "f"));
 	assert(game.factory().active());
-	assert(game.command("e"));
+	assert(send(game, "e"));
 	assert(game.turn() == 2);
-	assert(!game.command("q"));
-	Game rewards(false);
-	assert(rewards.command("3"));
+	assert(!send(game, "q"));
+	GameState rewards(false);
+	assert(send(rewards, "3"));
 	assert(rewards.field_.teleport(0, 4, 2));
 	for (const auto& position : {std::pair<int, int>{3, 2}, {4, 1}, {4, 3}}) {
 		rewards.field_.addRobot(Robot(Robot::Side::Enemy, 1), position.first, position.second);
 	}
-	assert(rewards.command("r"));
-	assert(rewards.command("1"));
+	assert(send(rewards, "r"));
+	assert(send(rewards, "1"));
 	assert(rewards.field().robot(0).rank() == 3);
 	assert(rewards.menu_.rewardsPending());
-	assert(rewards.command("bad"));
+	assert(send(rewards, "bad"));
 	assert(rewards.menu_.rewardsPending());
-	assert(rewards.command("4"));
+	assert(send(rewards, "4"));
 	assert(rewards.menu_.rewardsPending());
-	assert(rewards.command("3"));
+	assert(send(rewards, "3"));
 	assert(!rewards.menu_.active());
 	assert(rewards.field().robot(0).abilityCount() == 2);
 	assert(rewards.turn() == 1);
-	Game deferred(false);
-	assert(deferred.command("2"));
+	GameState deferred(false);
+	assert(send(deferred, "2"));
 	deferred.field_.takeDamage(2, 40);
 	deferred.field_.takeDamage(3, 40);
 	deferred.field_.addRobot(Robot(Robot::Side::Enemy, 1), 1, 2);
 	deferred.field_.spendMovement(0, 2);
-	assert(deferred.command("d"));
+	assert(send(deferred, "d"));
 	assert(deferred.menu_.rewardsPending());
 	assert(deferred.turn() == 1 && deferred.endTurnPending_);
 	for (int i = 0; i < 4; ++i) {
 		deferred.field_.upgradeAbility(0, 0);
 	}
-	assert(deferred.command("2"));
+	assert(send(deferred, "2"));
 	assert(deferred.menu_.rewardsPending());
 	assert(deferred.field().robot(0).ability(0).energyCost() == 1);
-	assert(deferred.command("1"));
+	assert(send(deferred, "1"));
 	assert(deferred.turn() == 2);
 	assert(!deferred.menu_.active());
 	assert(deferred.field_.teleport(0, 5, 6));
-	assert(deferred.command("f"));
+	assert(send(deferred, "f"));
 	assert(!deferred.factory().active());
 }
 
@@ -349,7 +349,7 @@ void TestSuite::cells() {
 		}
 	}
 	assert(counts[0] > counts[1] && counts[1] > counts[2]);
-	Game game;
+	GameState game;
 	for (int row = 0; row < game.field().rows(); ++row) {
 		for (int column = 0; column < game.field().columns(); ++column) {
 			if (!game.field().cell(row, column).passable()) {
@@ -386,7 +386,7 @@ void TestSuite::enemies() {
 	assert(field.robot(teleport).remainingMovement() == 1);
 	EnemyController::useAbilities(field, teleport);
 	assert(field.robot(teleport).energy() == 6);
-	Game game(false);
+	GameState game(false);
 	for (int id = 2; id < game.field().robotCount(); ++id) {
 		const Robot& robot = game.field().robot(id);
 		assert(robot.abilityCount() == 1);
@@ -404,13 +404,13 @@ void TestSuite::enemies() {
 	game.computerTurn();
 }
 
-std::string TestSuite::runGame(Game& game, const std::string& input) {
+std::string TestSuite::runGame(GameState& game, const std::string& input) {
 	std::istringstream source(input);
 	std::ostringstream output;
 	auto* previousInput = std::cin.rdbuf(source.rdbuf());
 	auto* previousOutput = std::cout.rdbuf(output.rdbuf());
 	std::cin.clear();
-	game.run();
+	ConsoleApplication::playState(game, std::cin);
 	std::cin.rdbuf(previousInput);
 	std::cout.rdbuf(previousOutput);
 	std::cin.clear();
@@ -419,75 +419,75 @@ std::string TestSuite::runGame(Game& game, const std::string& input) {
 
 void TestSuite::streams() {
 	for (const auto& input : {"", "1\nr\n", "2\nr\n1\n", "4\nr\n1\n999999999999999999999\n"}) {
-		Game game(false);
+		GameState game(false);
 		runGame(game, input);
 		assert(game.field().robot(0).energy() == 10);
 	}
 	for (const auto& input : {"Q\n", "2\nr\nq\n", "4\nr\n1\nQ\n"}) {
-		Game game(false);
+		GameState game(false);
 		runGame(game, input);
 		assert(game.field().robot(0).energy() == 10);
 	}
-	Game output(false);
+	GameState output(false);
 	std::string text = runGame(output, "invalid\n2\nr\n1\n1 6\nq\n");
 	assert(text.find("нумерация строк и столбцов с 0") != std::string::npos);
 	assert(text.find("Телепортация — 5 энергии") != std::string::npos);
 	assert(text.find("4 — Дальний удар") != std::string::npos);
 	assert(output.field().column(0) == 6);
 	assert(output.field().robot(0).energy() == 5);
-	Game rewardEof(false);
-	assert(rewardEof.command("1"));
+	GameState rewardEof(false);
+	assert(send(rewardEof, "1"));
 	rewardEof.field_.addRobot(Robot(Robot::Side::Enemy, 1), 1, 2);
-	assert(rewardEof.command("d"));
+	assert(send(rewardEof, "d"));
 	runGame(rewardEof, "");
 	assert(rewardEof.menu_.rewardsPending());
-	assert(!rewardEof.command("Q"));
+	assert(!send(rewardEof, "Q"));
 }
 
 void TestSuite::endings() {
-	Game lost(false);
-	assert(lost.command("1"));
+	GameState lost(false);
+	assert(send(lost, "1"));
 	lost.field_.takeDamage(2, 40);
 	lost.field_.takeDamage(3, 40);
 	lost.field_.takeDamage(1, 80);
 	lost.field_.takeDamage(0, 96);
 	lost.field_.addStatus(0, std::make_unique<Burning>(1));
-	assert(lost.command("e"));
+	assert(send(lost, "e"));
 	assert(lost.lost());
 	assert(!lost.won());
 	assert(lost.field().cell(1, 1).robotId() == Robot::NoRobotId);
 	assert(runGame(lost, "").find("Поражение") != std::string::npos);
-	Game won(false);
-	assert(won.command("1"));
+	GameState won(false);
+	assert(send(won, "1"));
 	won.field_.takeDamage(2, 40);
 	won.field_.takeDamage(3, 40);
 	assert(won.field_.teleport(0, 5, 6));
-	assert(won.command("f"));
+	assert(send(won, "f"));
 	assert(won.won());
 	assert(runGame(won, "").find("Победа") != std::string::npos);
-	Game burnVictory(false);
-	assert(burnVictory.command("1"));
+	GameState burnVictory(false);
+	assert(send(burnVictory, "1"));
 	burnVictory.field_.takeDamage(2, 39);
 	burnVictory.field_.spendEnergy(2, 10);
 	burnVictory.field_.takeDamage(3, 40);
 	burnVictory.field_.addStatus(2, std::make_unique<Burning>(1));
 	assert(burnVictory.field_.teleport(0, 5, 6));
-	assert(burnVictory.command("f"));
-	assert(burnVictory.command("e"));
+	assert(send(burnVictory, "f"));
+	assert(send(burnVictory, "e"));
 	assert(burnVictory.won());
 	assert(burnVictory.field().cell(2, 6).robotId() == Robot::NoRobotId);
-	Game attackVictory(false);
-	assert(attackVictory.command("3"));
+	GameState attackVictory(false);
+	assert(send(attackVictory, "3"));
 	attackVictory.field_.takeDamage(2, 40);
 	attackVictory.field_.takeDamage(3, 40);
 	assert(attackVictory.field_.teleport(0, 5, 6));
-	assert(attackVictory.command("f"));
+	assert(send(attackVictory, "f"));
 	attackVictory.field_.addRobot(Robot(Robot::Side::Enemy, 1), 5, 5);
-	assert(attackVictory.command("r"));
-	assert(attackVictory.command("1"));
+	assert(send(attackVictory, "r"));
+	assert(send(attackVictory, "1"));
 	assert(attackVictory.won());
 	assert(attackVictory.menu_.rewardsPending());
-	assert(attackVictory.command("4"));
+	assert(send(attackVictory, "4"));
 	assert(!attackVictory.menu_.active());
 	assert(runGame(attackVictory, "").find("Победа") != std::string::npos);
 }
@@ -580,7 +580,7 @@ void TestSuite::inventoryOwnership() {
 		}
 	}
 	assert(observed == 7);
-	Game game(false);
+	GameState game(false);
 	for (int tick = 0; tick < 5; ++tick) {
 		game.factory_.advance();
 	}
@@ -716,8 +716,8 @@ void TestSuite::inventoryBoost() {
 
 void TestSuite::inventoryMenu() {
 	using Item = Inventory::Item;
-	Game game(false);
-	assert(game.command("1"));
+	GameState game(false);
+	assert(send(game, "1"));
 	game.field_.takeDamage(2, 40);
 	game.field_.takeDamage(3, 40);
 	game.field_.takeDamage(0, 40);
@@ -726,19 +726,19 @@ void TestSuite::inventoryMenu() {
 	for (auto item : {Item::Health, Item::Energy, Item::Attack}) {
 		game.field_.addStatus(0, std::make_unique<ItemGrant>(item));
 	}
-	assert(game.command("I"));
+	assert(send(game, "I"));
 	assert(game.inventoryMenu_.active());
 	for (const auto& invalid : {"bad", "-1", "4", "1 trailing", "99999999999999999999999"}) {
-		assert(game.command(invalid));
+		assert(send(game, invalid));
 		assert(game.inventoryMenu_.active());
 	}
-	assert(game.command("0"));
+	assert(send(game, "0"));
 	assert(!game.inventoryMenu_.active());
 	assert(game.field().robot(0).health() == 60);
 	assert(game.field().robot(0).energy() == 5);
 	for (const auto& choice : {"1", "2", "3"}) {
-		assert(game.command("i"));
-		assert(game.command(choice));
+		assert(send(game, "i"));
+		assert(send(game, choice));
 		assert(!game.inventoryMenu_.active());
 		assert(game.turn() == 1);
 		assert(game.field().robot(0).remainingMovement() == 0);
@@ -751,13 +751,13 @@ void TestSuite::inventoryMenu() {
 	assert(output.find("Инвентарь:") != std::string::npos);
 	assert(output.find("Ремкомплект") != std::string::npos);
 	assert(output.find("Бонус атаки: +10 (ходов: 3)") != std::string::npos);
-	assert(game.command("e"));
+	assert(send(game, "e"));
 	assert(game.turn() == 2);
 	assert(game.field().robot(0).inventory().attackTurns() == 2);
-	assert(game.command("d"));
+	assert(send(game, "d"));
 	assert(game.field().column(0) == 2);
 	for (const auto& input : {"", "1\ni\n", "1\ni\ninvalid\n", "1\ni\nQ\n", "1\ni\n0\nq\n"}) {
-		Game flow(false);
+		GameState flow(false);
 		std::string text = runGame(flow, input);
 		assert(text.find("Смена завершена") != std::string::npos);
 		assert(flow.turn() == 1);
@@ -860,9 +860,9 @@ void TestSuite::displayModes() {
 
 void TestSuite::displayCommand() {
 	using Mode = ConsoleRenderer::Mode;
-	Game game(false);
+	GameState game(false);
 	assert(game.displayMode_ == Mode::Standard);
-	assert(game.command("1"));
+	assert(send(game, "1"));
 	game.field_.spendMovement(0, 3);
 	game.field_.addStatus(0, std::make_unique<Burning>(2));
 	game.field_.addStatus(0, std::make_unique<Overload>());
@@ -896,23 +896,23 @@ void TestSuite::displayCommand() {
 	};
 	std::string before = state();
 	for (Mode expected : {Mode::Enemies, Mode::Impassable, Mode::Statuses, Mode::Standard}) {
-		assert(game.command(expected == Mode::Enemies ? "V" : "v"));
+		assert(send(game, expected == Mode::Enemies ? "V" : "v"));
 		assert(game.displayMode_ == expected);
 		assert(state() == before);
 	}
-	Game menus(false);
-	assert(menus.command("V"));
+	GameState menus(false);
+	assert(send(menus, "V"));
 	assert(menus.menu_.active());
-	assert(menus.command("2"));
-	assert(menus.command("i"));
-	assert(menus.command("V"));
+	assert(send(menus, "2"));
+	assert(send(menus, "i"));
+	assert(send(menus, "V"));
 	assert(menus.inventoryMenu_.active());
-	assert(menus.command("0"));
-	assert(menus.command("r"));
-	assert(menus.command("v"));
-	assert(menus.command("1"));
-	assert(menus.command("v"));
-	assert(menus.command("1 6"));
+	assert(send(menus, "0"));
+	assert(send(menus, "r"));
+	assert(send(menus, "v"));
+	assert(send(menus, "1"));
+	assert(send(menus, "v"));
+	assert(send(menus, "1 6"));
 	assert(menus.field().column(0) == 6);
 	assert(menus.field().robot(0).energy() == 5);
 	assert(menus.turn() == 1);
@@ -969,20 +969,20 @@ void TestSuite::slowingTurns() {
 	field.endTurn(1);
 	field.finishTurn(1);
 	assert(field.robot(1).canMove());
-	Game game(false);
-	assert(game.command("1"));
+	GameState game(false);
+	assert(send(game, "1"));
 	game.field_.takeDamage(2, 40);
 	game.field_.takeDamage(3, 40);
 	game.field_.addCellStatus(1, 2, std::make_unique<Slowing>());
-	assert(game.command("d"));
+	assert(send(game, "d"));
 	assert(!game.field().robot(0).canMove());
-	assert(game.command("e"));
+	assert(send(game, "e"));
 	assert(game.field().robot(0).turnActive());
 	assert(game.field().robot(0).canMove());
-	assert(game.command("d"));
+	assert(send(game, "d"));
 	assert(game.field().column(0) == 3);
-	Game enemy(false);
-	assert(enemy.command("1"));
+	GameState enemy(false);
+	assert(send(enemy, "1"));
 	enemy.field_.takeDamage(3, 40);
 	enemy.field_.spendEnergy(2, 10);
 	enemy.field_.addCellStatus(1, 6, std::make_unique<Slowing>());
@@ -1081,20 +1081,20 @@ void TestSuite::burningExperience() {
 	merged.finishTurn(attributed);
 	merged.finishTurn(attributed);
 	assert(!merged.robot(attributed).alive() && merged.robot(0).rank() == 2);
-	Game rewards(false);
-	assert(rewards.command("4"));
+	GameState rewards(false);
+	assert(send(rewards, "4"));
 	rewards.field_.spendEnergy(2, 10);
 	rewards.field_.takeDamage(2, 15);
 	assert(rewards.field_.teleport(0, 1, 6));
-	assert(rewards.command("r"));
-	assert(rewards.command("1"));
-	assert(rewards.command("2 6"));
+	assert(send(rewards, "r"));
+	assert(send(rewards, "1"));
+	assert(send(rewards, "2 6"));
 	assert(!rewards.menu_.rewardsPending());
-	assert(rewards.command("e"));
+	assert(send(rewards, "e"));
 	assert(!rewards.field().robot(2).alive());
 	assert(rewards.field().robot(0).rank() == 2);
 	assert(rewards.menu_.rewardsPending());
-	assert(rewards.command("1"));
+	assert(send(rewards, "1"));
 	assert(!rewards.menu_.rewardsPending());
 }
 
@@ -1122,3 +1122,5 @@ void TestSuite::run() {
 int main() {
 	TestSuite::run();
 }
+
+bool TestSuite::send(GameState& state, const std::string& line) { return state.command(InputSystem().decode(line, state.selecting())); }

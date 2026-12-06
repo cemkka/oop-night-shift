@@ -10,5 +10,6 @@ public:
 	bool expired() const override;
 	int absorbDamage(int amount) override;
 private:
+	friend class SaveSystem;
 	int protection_;
 };

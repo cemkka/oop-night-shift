@@ -21,6 +21,7 @@ public:
 	bool known() const;
 	void remember();
 private:
+	friend class SaveSystem;
 	friend class Field;
 	void setRobotId(int id);
 	bool terrainLocked_ = false;
