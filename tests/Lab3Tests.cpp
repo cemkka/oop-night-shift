@@ -71,8 +71,8 @@ void Lab3Tests::levels() {
 	}
 	endless.state_->field_.takeDamage(0, std::numeric_limits<int>::max());
 	assert(endless.lost() && !endless.won() && !endless.command({Command::Kind::EndTurn}));
-	assert(LevelBuilder::enemyRank(1) == 1 && LevelBuilder::enemyRank(3) == 2);
-	assert(LevelBuilder::enemyRank(1000000) == LevelBuilder::MaximumEnemyRank);
+	assert(LevelBuilder::enemyRank(1) == 1 && LevelBuilder::enemyRank(3) == 3);
+	assert(LevelBuilder::enemyRank(1000000) == 1000000);
 	assert(LevelBuilder::statusPercent(2) > LevelBuilder::statusPercent(1));
 	assert(LevelBuilder::statusPercent(1000000) == LevelBuilder::MaximumStatusPercent);
 	for (unsigned seed = 0; seed < 100; ++seed) {
@@ -368,7 +368,247 @@ void Lab3Tests::console() {
 
 void Lab3Tests::run() {
 	levels(); transfer(); controls(); saves(); corruptSaves(); appearance(); logs(); console();
+	progression(); startingAbilities(); savePhases(); eventLogs();
 	std::cout << "All lab3 tests passed\n";
 }
 
 int main() { Lab3Tests::run(); }
+
+int Lab3Tests::occurrences(const std::string& text, const std::string& fragment) {
+	int count = 0;
+	std::size_t position = 0;
+	while ((position = text.find(fragment, position)) != std::string::npos) { ++count; position += fragment.size(); }
+	return count;
+}
+
+std::string Lab3Tests::descriptions(const std::vector<GameEvent>& events) {
+	std::string result;
+	for (const auto& event : events) { result += event.description + '\n'; }
+	return result;
+}
+
+void Lab3Tests::progression() {
+	int previousRank = 0, previousHealth = 0, previousAttack = 0;
+	for (int level : {1, 2, 18, 19, 20, 21, 100, 1000000, LevelBuilder::MaximumLevel - 1, LevelBuilder::MaximumLevel}) {
+		RandomLevels<0> source(17);
+		auto state = source.create(level);
+		assert(LevelBuilder::enemyRank(level) == level);
+		for (int id = 1; id < state->field().robotCount(); ++id) {
+			const Robot& robot = state->field().robot(id);
+			if (robot.side() != Robot::Side::Enemy) { continue; }
+			assert(robot.rank() == level && robot.health() > 0 && robot.maxEnergy() > 0 && robot.experienceToNextRank() > 0);
+			assert(robot.rank() > previousRank && robot.maxHealth() > previousHealth && robot.attack() > previousAttack);
+		}
+		for (int id = 1; id < state->field().robotCount(); ++id) {
+			const Robot& robot = state->field().robot(id);
+			if (robot.side() == Robot::Side::Enemy) {
+				previousRank = robot.rank(); previousHealth = robot.maxHealth(); previousAttack = robot.attack(); break;
+			}
+		}
+	}
+	Robot earned(Robot::Side::Enemy, 40, 6, 1, 12, false);
+	Robot direct(Robot::Side::Enemy, 40, 6, 1, 12, false);
+	earned.takeDamage(7); direct.takeDamage(7); earned.spendEnergy(3); direct.spendEnergy(3);
+	for (int rank = 2; rank <= 50; ++rank) { earned.gainExperience(earned.experienceToNextRank()); }
+	direct.raiseRank(50);
+	assert(earned.health() == direct.health() && earned.maxHealth() == direct.maxHealth());
+	assert(earned.attack() == direct.attack() && earned.energy() == direct.energy() && earned.maxEnergy() == direct.maxEnergy());
+	assert(earned.rank() == direct.rank() && earned.experienceToNextRank() == direct.experienceToNextRank());
+	bool rejected = false;
+	try { RandomLevels<0>(0).create(LevelBuilder::MaximumLevel + 1); } catch (const std::invalid_argument&) { rejected = true; }
+	assert(rejected);
+}
+
+void Lab3Tests::startingAbilities() {
+	bool combinations[2][2]{};
+	for (unsigned seed = 0; seed < 64; ++seed) {
+		RandomLevels<0> source(seed);
+		auto state = source.create(1);
+		std::vector<int> choices;
+		for (int id = 0; id < state->field().robotCount(); ++id) {
+			const Robot& robot = state->field().robot(id);
+			if (robot.side() == Robot::Side::Enemy) {
+				assert(robot.abilityCount() == 1);
+				int kind = static_cast<int>(robot.ability(0).kind());
+				assert(kind == static_cast<int>(Ability::Kind::Healing) || kind == static_cast<int>(Ability::Kind::Teleportation));
+				choices.push_back(kind);
+			}
+		}
+		assert(choices.size() == 2);
+		combinations[choices[0]][choices[1]] = true;
+	}
+	for (const auto& row : combinations) { for (bool observed : row) { assert(observed); } }
+	Game<RandomLevels<0>> game(RandomLevels<0>(25));
+	game.level_ = 20;
+	game.state_ = game.source_.create(game.level_);
+	game.command({Command::Kind::Choice, 1});
+	game.save("build/late.save");
+	auto copy = Game<RandomLevels<0>>::restore(SaveSystem::read("build/late.save"));
+	assert(copy.takeEvents().empty());
+	for (int level = 21; level <= 23; ++level) {
+		complete(*game.state_); complete(*copy.state_);
+		game.command({Command::Kind::Display}); copy.command({Command::Kind::Display});
+		assert(game.level() == level && snapshot(game) == snapshot(copy));
+		assert(descriptions(game.takeEvents()) == descriptions(copy.takeEvents()));
+	}
+}
+
+void Lab3Tests::savePhases() {
+	Game<FixedLevels> game;
+	game.command({Command::Kind::Choice, 1});
+	game.state_->field_.addStatus(0, std::make_unique<ItemGrant>(Inventory::Item::Attack));
+	assert(game.state_->field_.useItem(0, Inventory::Item::Attack));
+	game.state_->field_.addStatus(0, std::make_unique<Slowing>(2));
+	game.state_->field_.addStatus(2, std::make_unique<Slowing>(3));
+	game.save("build/phases.save");
+	std::string valid = read("build/phases.save"), expected = snapshot(game);
+	game.takeEvents();
+	const std::vector<std::pair<std::string, std::string>> contradictions{
+		{"inventory 1 0 0 0 3 1", "inventory 1 0 0 0 3 0"},
+		{"slowing 2 1", "slowing 2 0"},
+		{"slowing 3 0", "slowing 3 1"},
+		{"inventory 1 0 0 0 3 1", "inventory 1 0 0 0 0 0"},
+		{"menus 1 0 1 0", "menus 0 0 1 0"},
+		{"menus 1 0 1 0", "menus 3 0 1 0"},
+		{"session 1 0 0", "session 1 1 0"}
+	};
+	for (const auto& contradiction : contradictions) {
+		std::string broken = valid;
+		replace(broken, contradiction.first, contradiction.second);
+		write("build/bad-phase.save", broken);
+		game.state_->field_.recordEvent("pending marker");
+		bool rejected = false;
+		try { game.load("build/bad-phase.save"); } catch (const std::runtime_error& error) { rejected = true; assert(std::string(error.what()).size() > 5); }
+		assert(rejected && snapshot(game) == expected && descriptions(game.takeEvents()) == "pending marker\n");
+	}
+	auto restored = Game<FixedLevels>::restore(SaveSystem::read("build/phases.save"));
+	game.command({Command::Kind::EndTurn}); restored.command({Command::Kind::EndTurn});
+	assert(snapshot(game) == snapshot(restored));
+	assert(game.state().field().robot(0).inventory().attackTurns() == Inventory::AttackDuration - 1);
+	assert(!descriptions(game.takeEvents()).empty());
+	assert(game.takeEvents().empty());
+	game.load("build/phases.save");
+	assert(game.takeEvents().empty() && snapshot(game) == expected);
+	Game<FixedLevels> initial;
+	initial.save("build/initial-phase.save");
+	std::string wrongInitial = read("build/initial-phase.save");
+	replace(wrongInitial, "session 1 0 0", "session 2 0 0");
+	write("build/bad-initial.save", wrongInitial);
+	expected = snapshot(initial);
+	bool rejected = false;
+	try { initial.load("build/bad-initial.save"); } catch (const std::exception&) { rejected = true; }
+	assert(rejected && snapshot(initial) == expected);
+}
+
+void Lab3Tests::eventLogs() {
+	Field field(12, 12, false);
+	field.addRobot(Robot(Robot::Side::Friendly), 1, 1);
+	field.addRobot(Robot(Robot::Side::Friendly, 80, 15, 1, 4), 2, 3);
+	field.addRobot(Robot(Robot::Side::Enemy, 40, 6, 1, 12, false), 1, 4);
+	field.beginTurn(0);
+	field.takeEvents();
+	assert(field.move(0, 1, 2));
+	assert(field.move(1, 2, 2));
+	assert(field.move(2, 1, 3));
+	field.beginTurn(2);
+	assert(field.interact(2, 0));
+	field.takeDamage(1, 10);
+	field.beginTurn(1);
+	assert(field.interact(1, 0));
+	field.addAbility(0, AbilityCatalog::create(4));
+	field.upgradeAbility(0, 0);
+	assert(field.applyAbility(0, 0, 1, 3));
+	field.addAbility(2, AbilityCatalog::create(1));
+	field.beginTurn(2);
+	assert(field.applyAbility(2, 0, 0, 0));
+	assert(!field.applyAbility(0, 0, 999, 999));
+	std::string events = descriptions(field.takeEvents());
+	assert(events.find("move robot=0 from=(1,1) to=(1,2)") != std::string::npos);
+	assert(events.find("move robot=1 from=(2,3) to=(2,2)") != std::string::npos);
+	assert(events.find("move robot=2 from=(1,4) to=(1,3)") != std::string::npos);
+	assert(events.find("attack source=2 target=0 at=(1,2) success health=100->94") != std::string::npos);
+	assert(events.find("repair source=1 target=0 at=(1,2) success") != std::string::npos);
+	assert(events.find("ability name=Дальний удар source=0 target=2 at=(1,3) success") != std::string::npos);
+	assert(events.find("ability name=Лечение source=2 target=2 at=(1,3) success") != std::string::npos);
+	assert(events.find("ability received robot=0 name=Дальний удар") != std::string::npos);
+	assert(events.find("ability upgraded robot=0 name=Дальний удар") != std::string::npos);
+	assert(events.find("at=(999,999) refused: coordinates outside field") != std::string::npos);
+	assert(occurrences(events, "move robot=0 ") == 1 && field.takeEvents().empty());
+	Game<FixedLevels> game;
+	game.command({Command::Kind::Choice, 1});
+	game.takeEvents();
+	game.state_->field_.takeDamage(2, 15);
+	game.state_->field_.takeDamage(0, 20);
+	game.command({Command::Kind::EndTurn});
+	events = descriptions(game.takeEvents());
+	assert(events.find("ability name=Лечение source=2") != std::string::npos);
+	assert(events.find("move robot=3 ") != std::string::npos);
+	assert(events.find("repair source=1 target=0") != std::string::npos);
+	assert(events.find("command=") == std::string::npos);
+	game.save("build/events.save");
+	auto loaded = Game<FixedLevels>::restore(SaveSystem::read("build/events.save"));
+	assert(loaded.takeEvents().empty());
+	assert(game.state_->field_.teleport(0, 5, 6));
+	game.takeEvents();
+	game.command({Command::Kind::Shutdown});
+	assert(occurrences(descriptions(game.takeEvents()), "factory disabled source=0 at=(6,6)") == 1);
+	Game<FixedLevels> victory;
+	victory.command({Command::Kind::Choice, 1});
+	victory.state_->field_.takeDamage(2, 40); victory.state_->field_.takeDamage(3, 40);
+	assert(victory.state_->field_.teleport(0, 5, 6));
+	victory.command({Command::Kind::Shutdown});
+	assert(victory.level() == 2);
+	events = descriptions(victory.takeEvents());
+	assert(occurrences(events, "factory disabled") == 1 && occurrences(events, "level from=1 to=2") == 1);
+	victory.state_->field_.takeDamage(2, 40); victory.state_->field_.takeDamage(3, 40);
+	assert(victory.state_->field_.teleport(0, 5, 6));
+	victory.command({Command::Kind::Shutdown});
+	assert(victory.won() && occurrences(descriptions(victory.takeEvents()), "victory") == 1);
+	assert(victory.takeEvents().empty());
+	Game<FixedLevels> defeat;
+	defeat.command({Command::Kind::Choice, 1});
+	defeat.state_->field_.takeDamage(1, 80);
+	defeat.state_->field_.takeDamage(0, 99);
+	defeat.state_->field_.addStatus(0, std::make_unique<Burning>(1));
+	defeat.command({Command::Kind::EndTurn});
+	assert(defeat.lost() && occurrences(descriptions(defeat.takeEvents()), "defeat") == 1);
+	Game<FixedLevels> spawning;
+	spawning.takeEvents();
+	for (int tick = 0; tick < LevelBuilder::FactoryPeriod; ++tick) { spawning.state_->factory_.advance(); }
+	assert(occurrences(descriptions(spawning.takeEvents()), "spawn robot=4") == 1);
+	Game<FixedLevels> ranked;
+	ranked.command({Command::Kind::Choice, 1});
+	ranked.state_->field_.addRobot(Robot(Robot::Side::Enemy, 1, 6, 1, 12, false), 1, 2);
+	ranked.command({Command::Kind::Right});
+	assert(occurrences(descriptions(ranked.takeEvents()), "rank robot=0 from=1 to=2") == 1);
+	loggedSession<SingleLogFile>("build/real-single");
+	loggedSession<SplitLogFiles>("build/real-split");
+}
+
+template<class Output>
+void Lab3Tests::loggedSession(const std::string& prefix) {
+	for (const auto& extension : {".log", ".info.log", ".error.log"}) { std::filesystem::remove(prefix + extension); }
+	Game<FixedLevels> game;
+	game.state_->field_.takeDamage(0, 20); game.state_->field_.takeDamage(2, 15);
+	std::istringstream input("1\ne\nw\nq\n");
+	std::ostringstream output;
+	auto* previousInput = std::cin.rdbuf(input.rdbuf());
+	auto* previousOutput = std::cout.rdbuf(output.rdbuf());
+	std::cin.clear();
+	InputSystem controls;
+	ConsoleView<> view;
+	Logger<Output> logger(LogCategory::All, Output(prefix));
+	std::unique_ptr<SaveSystem> pending;
+	ConsoleSession<ConsoleView<>, Output> controller(controls, view, logger, pending);
+	game.run(controller);
+	std::cin.rdbuf(previousInput); std::cout.rdbuf(previousOutput); std::cin.clear();
+	std::string info = read(prefix + ".log") + read(prefix + ".info.log");
+	std::string errors = read(prefix + ".log") + read(prefix + ".error.log");
+	assert(occurrences(info, "ability received robot=0 name=Лечение") == 1);
+	assert(occurrences(info, "ability name=Лечение source=2 target=2 at=(2,6) success") == 1);
+	assert(occurrences(info, "repair source=1 target=0 at=(1,1) success") == 1);
+	assert(info.find("move robot=3 from=(5,7)") != std::string::npos);
+	assert(errors.find("[game_error] move robot=0 to=(0,1) refused: path blocked") != std::string::npos);
+	assert(info.find("command=") == std::string::npos && errors.find("command=") == std::string::npos);
+	assert(output.str().find("[game]") == std::string::npos && game.takeEvents().empty());
+}

@@ -4,6 +4,7 @@
 #include "Inventory.h"
 #include <memory>
 #include <vector>
+#include <limits>
 
 class Robot {
 public:
@@ -13,6 +14,8 @@ public:
 	static constexpr int DefaultAttack = 25;
 	static constexpr int DefaultSpeed = 3;
 	static constexpr int DefaultVision = 4;
+	static constexpr int HealthIncreasePerRank = 10;
+	static constexpr int MaximumRank = (std::numeric_limits<int>::max() - DefaultHealth) / HealthIncreasePerRank + 1;
 
 	enum class Side { Friendly, Enemy };
 	Robot(Side side, int health = DefaultHealth, int attack = DefaultAttack,
@@ -56,6 +59,7 @@ public:
 	void repair(int amount);
 	void restoreEnergy(int amount);
 	void gainExperience(int amount);
+	void raiseRank(int targetRank);
 	void finishTurn(Field& field, int id);
 	void beginTurn();
 	void endTurn();
@@ -73,11 +77,13 @@ private:
 	static constexpr int EnergyRestoredPerTurn = 3;
 	static constexpr int ExperiencePerDefeatedEnemy = 20;
 	static constexpr int ExperienceRequirementIncrease = 10;
-	static constexpr int HealthIncreasePerRank = 10;
 	static constexpr int AttackIncreasePerRank = 5;
 	static constexpr int EnergyIncreasePerRank = 2;
 
-	int cappedAdd(int value, int amount) const;
+	int cappedAdd(int value, long long amount) const;
+	void advanceRanks(int count);
+	static int energyForRank(int rank);
+	static int experienceForRank(int rank);
 	Side side_;
 	int health_, maxHealth_, attack_;
 	int energy_ = InitialEnergy, maxEnergy_ = InitialEnergy;

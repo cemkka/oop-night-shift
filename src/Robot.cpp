@@ -223,17 +223,11 @@ void Robot::gainExperience(int amount) {
 		return;
 	}
 	long long total = static_cast<long long>(experience_) + amount;
-	while (total >= experienceToNextRank_) {
+	while (total >= experienceToNextRank_ && rank_ < MaximumRank) {
 		total -= experienceToNextRank_;
-		experienceToNextRank_ = cappedAdd(experienceToNextRank_, ExperienceRequirementIncrease);
-		rank_ = cappedAdd(rank_, 1);
-		maxHealth_ = cappedAdd(maxHealth_, HealthIncreasePerRank);
-		health_ = cappedAdd(health_, HealthIncreasePerRank);
-		attack_ = cappedAdd(attack_, AttackIncreasePerRank);
-		maxEnergy_ = cappedAdd(maxEnergy_, EnergyIncreasePerRank);
-		energy_ = cappedAdd(energy_, EnergyIncreasePerRank);
+		advanceRanks(1);
 	}
-	experience_ = static_cast<int>(total);
+	experience_ = static_cast<int>(std::min<long long>(total, experienceToNextRank_ - 1));
 }
 
 void Robot::restoreEnergy(int amount) {
@@ -242,9 +236,9 @@ void Robot::restoreEnergy(int amount) {
 	}
 }
 
-int Robot::cappedAdd(int value, int amount) const {
+int Robot::cappedAdd(int value, long long amount) const {
 	const int limit = std::numeric_limits<int>::max();
-	return value + std::min(amount, limit - value);
+	return value + static_cast<int>(std::min<long long>(amount, limit - value));
 }
 
 void Robot::finishTurn(Field& field, int id) {
@@ -279,3 +273,21 @@ void Robot::beginTurn() {
 void Robot::endTurn() { turnActive_ = false; }
 
 bool Robot::turnActive() const { return turnActive_; }
+
+void Robot::advanceRanks(int count) {
+	rank_ += count;
+	experienceToNextRank_ = experienceForRank(rank_);
+	maxHealth_ = cappedAdd(maxHealth_, static_cast<long long>(count) * HealthIncreasePerRank);
+	health_ = cappedAdd(health_, static_cast<long long>(count) * HealthIncreasePerRank);
+	attack_ = cappedAdd(attack_, static_cast<long long>(count) * AttackIncreasePerRank);
+	maxEnergy_ = energyForRank(rank_);
+	energy_ = cappedAdd(energy_, static_cast<long long>(count) * EnergyIncreasePerRank);
+}
+
+void Robot::raiseRank(int targetRank) {
+	if (targetRank < rank_ || targetRank > MaximumRank) { throw std::invalid_argument("Rank exceeds supported characteristic range"); }
+	advanceRanks(targetRank - rank_);
+}
+
+int Robot::energyForRank(int rank) { return InitialEnergy + (rank - 1) * EnergyIncreasePerRank; }
+int Robot::experienceForRank(int rank) { return InitialExperienceToNextRank + (rank - 1) * ExperienceRequirementIncrease; }

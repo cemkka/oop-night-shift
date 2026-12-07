@@ -26,6 +26,8 @@ bool RobotFactory::disable(int row, int column) {
 		return false;
 	}
 	active_ = false;
+	field_.recordEvent("factory disabled source=" + std::to_string(field_.cell(row, column).robotId())
+		+ " at=" + GameEvent::position(row_, column_));
 	return true;
 }
 

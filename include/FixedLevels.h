@@ -1,5 +1,6 @@
 #pragma once
 #include "LevelBuilder.h"
+#include <istream>
 
 class FixedLevels {
 public:
@@ -10,7 +11,7 @@ public:
 	std::string data() const;
 	static FixedLevels restore(const std::string& data, int count);
 private:
-	explicit FixedLevels(int) {}
+	explicit FixedLevels(std::istream& stream);
 	std::vector<std::vector<std::string>> layouts_;
-	void parse(const std::string& data);
+	void parse(std::istream& stream);
 };

@@ -102,14 +102,18 @@ std::unique_ptr<GameState> LevelBuilder::fixed(const std::vector<std::string>& l
 	}
 	state->field_.beginTurn(Robot::PlayerId);
 	state->field_.remember(Robot::PlayerId);
+	state->field_.takeEvents();
 	return state;
 }
 
 int LevelBuilder::statusPercent(int level) {
-	return InitialStatusPercent + std::min(std::max(level - 1, 0), (MaximumStatusPercent - InitialStatusPercent) / StatusPercentIncrease) * StatusPercentIncrease;
+	return InitialStatusPercent + std::min(level > 1 ? level - 1 : 0, (MaximumStatusPercent - InitialStatusPercent) / StatusPercentIncrease) * StatusPercentIncrease;
 }
 
-int LevelBuilder::enemyRank(int level) { return 1 + std::min(std::max(level - 1, 0) / LevelsPerEnemyRank, MaximumEnemyRank - 1); }
+int LevelBuilder::enemyRank(int level) {
+	if (level < 1 || level > MaximumLevel) { throw std::invalid_argument("Level exceeds supported rank range"); }
+	return 1 + (level - 1) * EnemyRanksPerLevel;
+}
 
 std::unique_ptr<GameState> LevelBuilder::random(int level, std::mt19937& generator) {
 	std::vector<std::string> layout(MapSize, std::string(MapSize, '.'));
@@ -136,7 +140,7 @@ std::unique_ptr<GameState> LevelBuilder::random(int level, std::mt19937& generat
 		char& value = layout[position.first][position.second];
 		if (value != '.') { continue; }
 		if (placed < InitialCompanions) {
-			value = placed == 0 ? 'G' : placed == 1 ? 'E' : 'T';
+			value = placed == 0 ? 'G' : std::uniform_int_distribution<int>(0, 1)(generator) == 0 ? 'E' : 'T';
 			if (placed == 0 && !connected(layout)) { value = '.'; continue; }
 			++placed;
 		}
@@ -145,7 +149,7 @@ std::unique_ptr<GameState> LevelBuilder::random(int level, std::mt19937& generat
 	for (int id = 1; id < state->field_.robotCount(); ++id) {
 		Robot& robot = state->field_.robots_[id];
 		if (robot.side() == Robot::Side::Enemy) {
-			while (robot.rank() < enemyRank(level)) { robot.gainExperience(robot.experienceToNextRank()); }
+			robot.raiseRank(enemyRank(level));
 		}
 	}
 	std::vector<std::pair<int, int>> floors;

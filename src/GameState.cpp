@@ -18,6 +18,7 @@ GameState::GameState(bool populateStatuses)
 	field_.addRobot(Robot(Robot::Side::Enemy, EnemyHealth, EnemyAttack, EnemySpeed, EnemyVision), 5, 7);
 	field_.beginTurn(Robot::PlayerId);
 	field_.remember(Robot::PlayerId);
+	field_.takeEvents();
 }
 
 const Field& GameState::field() const { return field_; }
@@ -35,6 +36,7 @@ bool GameState::step(int id, int row, int column) {
 		if (id == Robot::PlayerId) {
 			actionFailed_ = true;
 			message_ = "Путь закрыт.";
+			field_.recordEvent("move robot=" + std::to_string(id) + " to=" + GameEvent::position(row, column) + " refused: path blocked", true);
 		}
 		return false;
 	}
@@ -132,11 +134,13 @@ void GameState::finishTurn() {
 	factory_.advance();
 	field_.beginTurn(Robot::PlayerId);
 	++turn_;
+	field_.recordEvent("turn=" + std::to_string(turn_));
 	field_.remember(Robot::PlayerId);
 	menu_.offerRewards();
 }
 
 bool GameState::command(const Command& input) {
+	field_.takeEvents();
 	actionFailed_ = false;
 	if (input.kind == Command::Kind::Menu) {
 		return false;
@@ -146,19 +150,19 @@ bool GameState::command(const Command& input) {
 	}
 	if (input.kind == Command::Kind::Display) {
 		switch (displayMode_) {
-		case ConsoleRenderer::Mode::Standard: displayMode_ = ConsoleRenderer::Mode::Enemies; break;
-		case ConsoleRenderer::Mode::Enemies: displayMode_ = ConsoleRenderer::Mode::Impassable; break;
-		case ConsoleRenderer::Mode::Impassable: displayMode_ = ConsoleRenderer::Mode::Statuses; break;
-		case ConsoleRenderer::Mode::Statuses: displayMode_ = ConsoleRenderer::Mode::Standard; break;
+		case DisplayMode::Standard: displayMode_ = DisplayMode::Enemies; break;
+		case DisplayMode::Enemies: displayMode_ = DisplayMode::Impassable; break;
+		case DisplayMode::Impassable: displayMode_ = DisplayMode::Statuses; break;
+		case DisplayMode::Statuses: displayMode_ = DisplayMode::Standard; break;
 		}
 		message_ = "Режим карты переключён.";
-		return true;
+		return completeCommand();
 	}
 	if (input.kind == Command::Kind::Cancel) {
 		menu_.cancel();
 		inventoryMenu_.cancel();
 		message_ = "Выбор отменён; обязательная награда остаётся доступной.";
-		return true;
+		return completeCommand();
 	}
 	if (menu_.active()) {
 		menu_.handle(input, message_);
@@ -167,27 +171,27 @@ bool GameState::command(const Command& input) {
 			endTurnPending_ = false;
 			finishTurn();
 		}
-		return true;
+		return completeCommand();
 	}
 	if (inventoryMenu_.active()) {
 		inventoryMenu_.handle(input, message_);
 		actionFailed_ = inventoryMenu_.failed();
-		return true;
+		return completeCommand();
 	}
 	if (input.kind == Command::Kind::Inventory) {
 		inventoryMenu_.open();
 		message_ = "Выберите предмет.";
-		return true;
+		return completeCommand();
 	}
 	if (input.kind == Command::Kind::Ability) {
 		menu_.startUse();
 		message_ = "Выберите способность.";
-		return true;
+		return completeCommand();
 	}
 	if (input.kind == Command::Kind::EndTurn) {
 		message_ = "Ход завершён.";
 		finishTurn();
-		return true;
+		return completeCommand();
 	}
 	if (input.kind == Command::Kind::Shutdown) {
 		if (!factory_.active() || !factory_.adjacent(field_.row(Robot::PlayerId), field_.column(Robot::PlayerId))) {
@@ -223,12 +227,13 @@ bool GameState::command(const Command& input) {
 		actionFailed_ = true;
 		message_ = "Неизвестная команда. Используйте английскую раскладку.";
 	}
+	if (actionFailed_ && !field_.hasErrorEvent()) { field_.recordEvent("invalid action robot=0: " + message_, true); }
 	if (menu_.offerRewards()) {
 		endTurnPending_ = !won() && field_.robot(Robot::PlayerId).remainingMovement() == 0;
 	} else if (!won() && field_.robot(Robot::PlayerId).remainingMovement() == 0) {
 		finishTurn();
 	}
-	return true;
+	return completeCommand();
 }
 
 GameState::GameState(int rows, int columns, int factoryRow, int factoryColumn, int period)
@@ -238,6 +243,13 @@ GameState::GameState(int rows, int columns, int factoryRow, int factoryColumn, i
 bool GameState::selecting() const { return menu_.active() || inventoryMenu_.active(); }
 std::string GameState::prompt() const { return menu_.active() ? menu_.prompt() : inventoryMenu_.active() ? inventoryMenu_.prompt() : ""; }
 const std::string& GameState::message() const { return message_; }
-ConsoleRenderer::Mode GameState::displayMode() const { return displayMode_; }
+DisplayMode GameState::displayMode() const { return displayMode_; }
 
 bool GameState::actionFailed() const { return actionFailed_; }
+
+std::vector<GameEvent> GameState::takeEvents() { return field_.takeEvents(); }
+
+bool GameState::completeCommand() {
+	if (actionFailed_ && !field_.hasErrorEvent()) { field_.recordEvent("invalid action robot=0: " + message_, true); }
+	return true;
+}

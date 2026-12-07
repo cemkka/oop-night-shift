@@ -12,7 +12,7 @@ public:
 	explicit RandomLevels(unsigned seed = std::random_device{}()) : generator_(seed) {}
 	int count() const { return Count; }
 	std::unique_ptr<GameState> create(int level) {
-		if (level < 1 || (Count != 0 && level > Count)) { throw std::invalid_argument("Invalid level"); }
+		if (level < 1 || level > LevelBuilder::MaximumLevel || (Count != 0 && level > Count)) { throw std::invalid_argument("Invalid level"); }
 		return LevelBuilder::random(level, generator_);
 	}
 	std::string data() const {

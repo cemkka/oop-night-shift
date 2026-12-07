@@ -117,14 +117,14 @@ Robot SaveSystem::readRobot(std::istream& stream, int id, int robotCount) {
 	robot.maxEnergy_ = number(stream, std::max(1, robot.energy_), maximum);
 	robot.experience_ = number(stream, 0, maximum - 1);
 	robot.experienceToNextRank_ = number(stream, robot.experience_ + 1, maximum);
-	robot.rank_ = number(stream, 1, maximum);
+	robot.rank_ = number(stream, 1, Robot::MaximumRank);
 	robot.speed_ = number(stream, 1, Field::MaxSize);
 	robot.vision_ = number(stream, 1, Field::MaxSize * 2);
 	robot.remainingMovement_ = number(stream, 0, robot.speed_);
 	robot.turnActive_ = number(stream, 0, id == Robot::PlayerId ? 1 : 0) != 0;
 	if ((id == Robot::PlayerId && side != Robot::Side::Friendly)
-		|| robot.maxEnergy_ != std::min<long long>(maximum, Robot::InitialEnergy + static_cast<long long>(robot.rank_ - 1) * Robot::EnergyIncreasePerRank)
-		|| robot.experienceToNextRank_ != std::min<long long>(maximum, Robot::InitialExperienceToNextRank + static_cast<long long>(robot.rank_ - 1) * Robot::ExperienceRequirementIncrease)) {
+		|| robot.maxEnergy_ != Robot::energyForRank(robot.rank_)
+		|| robot.experienceToNextRank_ != Robot::experienceForRank(robot.rank_)) {
 		throw std::runtime_error("Invalid robot progression");
 	}
 	expect(stream, "inventory");
@@ -203,7 +203,7 @@ SaveSystem SaveSystem::decode(std::istream& stream) {
 	expect(stream, "NIGHT_SHIFT_SAVE"); number(stream, Version, Version);
 	SaveSystem result;
 	expect(stream, "mode"); result.mode = word(stream);
-	result.count = number(stream, 0, LevelBuilder::MaximumLevel); result.level = number(stream, 1, maximum);
+	result.count = number(stream, 0, LevelBuilder::MaximumLevel); result.level = number(stream, 1, LevelBuilder::MaximumLevel);
 	if ((result.mode != "fixed" && result.mode != "random" && result.mode != "endless")
 		|| (result.mode == "endless" ? result.count != 0 : result.count == 0 || result.level > result.count)) {
 		throw std::runtime_error("Invalid level strategy");
@@ -224,7 +224,7 @@ SaveSystem SaveSystem::decode(std::istream& stream) {
 	int rows = number(stream, Field::MinSize, Field::MaxSize), columns = number(stream, Field::MinSize, Field::MaxSize), robotCount = number(stream, 1, MaximumRobots);
 	if (factoryRow + RobotFactory::Size >= rows || factoryColumn + RobotFactory::Size >= columns) { throw std::runtime_error("Factory outside field"); }
 	auto state = std::make_unique<GameState>(rows, columns, factoryRow, factoryColumn, period);
-	state->turn_ = turn; state->endTurnPending_ = endPending; state->displayMode_ = static_cast<ConsoleRenderer::Mode>(display); state->message_ = std::move(message);
+	state->turn_ = turn; state->endTurnPending_ = endPending; state->displayMode_ = static_cast<DisplayMode>(display); state->message_ = std::move(message);
 	state->factory_.elapsed_ = elapsed; state->factory_.active_ = active;
 	expect(stream, "random");
 	RandomState::read(stream, state->field_.generator_);
@@ -294,16 +294,29 @@ void SaveSystem::validate(const GameState& state) {
 	}
 	layout[field.row(Robot::PlayerId)][field.column(Robot::PlayerId)] = 'P';
 	if (!LevelBuilder::connected(layout)) { throw std::runtime_error("Disconnected saved map"); }
+	for (int id = 0; id < field.robotCount(); ++id) {
+		const Robot& robot = field.robot(id);
+		if (robot.inventory_ && robot.inventory_->turnActive_ != robot.turnActive_) {
+			throw std::runtime_error("Robot and inventory turn phases disagree: robot=" + std::to_string(id));
+		}
+		for (const auto& status : robot.statuses_) {
+			const auto* slowing = dynamic_cast<const Slowing*>(status.get());
+			if (slowing && !slowing->expired() && slowing->affectedTurn_ != robot.turnActive_) {
+				throw std::runtime_error("Slowing phase disagrees with robot turn: robot=" + std::to_string(id));
+			}
+		}
+	}
 	const auto& menu = state.menu_;
 	const auto& player = field.robot(Robot::PlayerId);
 	bool initial = menu.mode_ == AbilityMenu::Mode::Initial;
 	bool reward = menu.mode_ == AbilityMenu::Mode::Reward;
 	bool target = menu.mode_ == AbilityMenu::Mode::Target;
-	if ((menu.active() && state.inventoryMenu_.active_) || (initial && (player.abilityCount() != 0 || menu.awardedRank_ != 1))
+	if ((menu.active() && state.inventoryMenu_.active_) || (initial && (player.abilityCount() != 0 || menu.awardedRank_ != 1 || player.rank() != 1
+			|| player.experience() != 0 || state.turn_ != GameState::FirstTurn || state.endTurnPending_))
 		|| (!initial && player.abilityCount() == 0) || (reward != (player.rank() > menu.awardedRank_))
 		|| (target && (menu.selected_ >= player.abilityCount() || !AbilityCatalog::requiresTarget(player.ability(menu.selected_))))
-		|| (state.endTurnPending_ && (!reward || player.remainingMovement() != 0))
-		|| (player.alive() && !player.turnActive())) {
+		|| (state.endTurnPending_ && (!reward || player.remainingMovement() != 0 || state.won()))
+		|| !player.alive() || !player.turnActive()) {
 		throw std::runtime_error("Invalid pending action");
 	}
 }

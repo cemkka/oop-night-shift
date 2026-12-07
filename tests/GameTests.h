@@ -6,7 +6,8 @@ class TestSuite {
 public:
 	static void run();
 private:
-	static bool send(GameState& state, const std::string& line);
+	static Game<FixedLevels> create(bool statuses = true);
+	static bool send(Game<FixedLevels>& state, const std::string& line);
 	static void ownership();
 	static void playerAbilities();
 	static void commandsAndRewards();
@@ -24,5 +25,5 @@ private:
 	static void displayCommand();
 	static void slowingTurns();
 	static void burningExperience();
-	static std::string runGame(GameState& game, const std::string& input);
+	static std::string runGame(Game<FixedLevels>& game, const std::string& input);
 };

@@ -11,9 +11,8 @@ public:
 	static constexpr int InitialStatusPercent = 30;
 	static constexpr int StatusPercentIncrease = 5;
 	static constexpr int MaximumStatusPercent = 70;
-	static constexpr int LevelsPerEnemyRank = 2;
-	static constexpr int MaximumEnemyRank = 10;
-	static constexpr int MaximumLevel = 1000000;
+	static constexpr int EnemyRanksPerLevel = 1;
+	static constexpr int MaximumLevel = Robot::MaximumRank;
 	static std::unique_ptr<GameState> fixed(const std::vector<std::string>& layout);
 	static std::unique_ptr<GameState> random(int level, std::mt19937& generator);
 	static void transfer(GameState& previous, GameState& next);

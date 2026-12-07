@@ -15,11 +15,13 @@ FixedLevels::FixedLevels(const std::string& path) {
 		contents += line + '\n';
 	}
 	if (file.bad()) { throw std::runtime_error("Cannot read levels"); }
-	parse(contents);
+	std::istringstream stream(contents);
+	parse(stream);
 }
 
-void FixedLevels::parse(const std::string& data) {
-	std::istringstream stream(data);
+FixedLevels::FixedLevels(std::istream& stream) { parse(stream); }
+
+void FixedLevels::parse(std::istream& stream) {
 	std::string magic;
 	int version = 0, quantity = 0;
 	constexpr int MaximumLevels = 32;
@@ -60,8 +62,8 @@ std::string FixedLevels::data() const {
 }
 
 FixedLevels FixedLevels::restore(const std::string& data, int count) {
-	FixedLevels result(0);
-	result.parse(data);
+	std::istringstream stream(data);
+	FixedLevels result(stream);
 	if (count != result.count()) { throw std::runtime_error("Invalid fixed level count"); }
 	return result;
 }

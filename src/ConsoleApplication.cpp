@@ -3,17 +3,6 @@
 #include <sstream>
 #include <set>
 
-void ConsoleApplication::playState(GameState& state, std::istream& input, const InputSystem& controls) {
-	ConsoleRenderer renderer;
-	while (true) {
-		renderer.draw(state.field(), state.factory(), state.turn(), state.message(), state.displayMode());
-		if (state.won() || state.lost()) { renderer.message(state.won() ? "Победа! Музей в безопасности." : "Поражение. Смотритель вышел из строя."); break; }
-		renderer.message(state.prompt());
-		Command command;
-		if (!controls.read(input, command, state.selecting()) || !state.command(command)) { renderer.message("Смена завершена."); break; }
-	}
-}
-
 unsigned ConsoleApplication::categories(const std::string& value) {
 	if (value == "none") { return 0; }
 	if (value == "all") { return LogCategory::All; }

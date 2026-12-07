@@ -1,5 +1,6 @@
 #pragma once
 #include "Field.h"
+#include "DisplayMode.h"
 #include "DisplayStyle.h"
 #include "RobotFactory.h"
 #include <string>
@@ -8,7 +9,7 @@ class ConsoleRenderer {
 public:
 	explicit ConsoleRenderer(DisplayStyle style = DisplayStyle());
 	const std::string& notice() const;
-	enum class Mode { Standard, Enemies, Impassable, Statuses };
+	using Mode = DisplayMode;
 	std::string modeName(Mode mode) const;
 	char symbol(const Field& field, const RobotFactory& factory, int row, int column) const;
 	std::string styledSymbol(const Field& field, const RobotFactory& factory, int row, int column, Mode mode) const;

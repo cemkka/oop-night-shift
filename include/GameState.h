@@ -1,5 +1,6 @@
 #pragma once
-#include "ConsoleRenderer.h"
+#include "DisplayMode.h"
+#include "RobotFactory.h"
 #include "AbilityMenu.h"
 #include "InventoryMenu.h"
 #include "Command.h"
@@ -13,9 +14,10 @@ public:
 	bool lost() const;
 	bool selecting() const;
 	bool actionFailed() const;
+	std::vector<GameEvent> takeEvents();
 	std::string prompt() const;
 	const std::string& message() const;
-	ConsoleRenderer::Mode displayMode() const;
+	DisplayMode displayMode() const;
 	GameState(int rows, int columns, int factoryRow, int factoryColumn, int period);
 	const Field& field() const;
 	const RobotFactory& factory() const;
@@ -44,7 +46,7 @@ private:
 	RobotFactory factory_;
 	AbilityMenu menu_;
 	InventoryMenu inventoryMenu_;
-	ConsoleRenderer::Mode displayMode_ = ConsoleRenderer::Mode::Standard;
+	DisplayMode displayMode_ = DisplayMode::Standard;
 	int turn_ = FirstTurn;
 	bool endTurnPending_ = false;
 	bool actionFailed_ = false;
@@ -52,4 +54,5 @@ private:
 	bool step(int id, int row, int column);
 	void computerTurn();
 	void finishTurn();
+	bool completeCommand();
 };

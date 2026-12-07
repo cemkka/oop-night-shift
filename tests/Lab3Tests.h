@@ -13,6 +13,14 @@ private:
 	static void appearance();
 	static void logs();
 	static void console();
+	static void progression();
+	static void startingAbilities();
+	static void savePhases();
+	static void eventLogs();
+	template<class Output>
+	static void loggedSession(const std::string& prefix);
+	static std::string descriptions(const std::vector<GameEvent>& events);
+	static int occurrences(const std::string& text, const std::string& fragment);
 	static void complete(GameState& state);
 	static std::string read(const std::string& path);
 	static void write(const std::string& path, const std::string& data);

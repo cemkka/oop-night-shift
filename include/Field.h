@@ -1,6 +1,7 @@
 #pragma once
 #include "Cell.h"
 #include "Robot.h"
+#include "GameEvent.h"
 #include <vector>
 #include <random>
 
@@ -49,6 +50,9 @@ public:
 	int distanceTo(int observer, int targetRow, int targetColumn) const;
 	void remember(int observer);
 	bool hasEnemies() const;
+	void recordEvent(std::string description, bool error = false);
+	std::vector<GameEvent> takeEvents();
+	bool hasErrorEvent() const;
 private:
 	friend class SaveSystem;
 	friend class LevelBuilder;
@@ -69,4 +73,7 @@ private:
 	std::vector<Robot> robots_;
 	std::vector<int> robotRows_, robotColumns_;
 	std::mt19937 generator_;
+	std::vector<GameEvent> events_;
+	void recordRank(int id, int previousRank);
+	std::string abilityFailure(int id, int index, int row, int column) const;
 };
